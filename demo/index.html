@@ -1,0 +1,343 @@
+<title>AI Health Reliance Predictor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a profile builder (left) feeding a live "model reading" (right): gauge, position among the 108 participants, waterfall of reasons, what-if. One column on phones. */
+:root{
+  --paper:#f4f3f8; --card:#ffffff; --ink:#1b1828; --muted:#646077; --line:#dfdce8; --track:#ebe8f2;
+  --accent:#5a3e9b; --accent-soft:#ece6f8; --yes:#cf5534; --yes-soft:#fbe8e2; --no:#0e877a; --no-soft:#ddf2ef;
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  --f-data:"JetBrains Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#13111b; --card:#1b1826; --ink:#ece9f6; --muted:#a39eb8; --line:#2e2a3d; --track:#272335;
+  --accent:#b29cf5; --accent-soft:#2a2340; --yes:#f2896a; --yes-soft:#3a221c; --no:#4cc7b7; --no-soft:#16302d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#13111b; --card:#1b1826; --ink:#ece9f6; --muted:#a39eb8; --line:#2e2a3d; --track:#272335;
+  --accent:#b29cf5; --accent-soft:#2a2340; --yes:#f2896a; --yes-soft:#3a221c; --no:#4cc7b7; --no-soft:#16302d; color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:28px 96px}
+.wrap{max-width:1200px;margin:0 auto}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+header{display:grid;gap:12px;margin-bottom:24px}
+.eyebrow{font-family:var(--f-data);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1{font-family:var(--f-display);font-weight:800;font-size:clamp(30px,4.6vw,50px);line-height:1.02;margin:0;letter-spacing:-.015em;text-wrap:balance;max-width:20ch}
+.lede{color:var(--muted);max-width:64ch;margin:0}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.presets .lbl{font-size:13px;color:var(--muted);margin-right:2px}
+.chipbtn{font:600 14px var(--f-body);border:1px solid var(--line);background:var(--card);padding:7px 14px;border-radius:999px;cursor:pointer}
+.chipbtn:hover{border-color:var(--accent)}
+.chipbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:940px){.grid{grid-template-columns:minmax(0,1fr)}.reading{position:static!important;order:-1}}
+
+/* profile builder */
+.builder{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0}
+@media (max-width:640px){.builder{grid-template-columns:minmax(0,1fr)}}
+.group{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:16px;align-content:start;min-width:0}
+.group.wide{grid-column:1/-1}
+.gtitle{display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-weight:700;font-size:17px;margin:0}
+.gtitle svg{flex:none}
+.field{display:grid;gap:7px;min-width:0}
+.flabel{font-weight:600;font-size:14.5px;line-height:1.35}
+.fhint{font-size:12.5px;color:var(--muted);margin-top:-3px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:transparent;border-radius:10px;padding:6px 11px;font-size:13.5px;cursor:pointer;color:var(--muted)}
+.seg button:hover{border-color:var(--accent)}
+.seg button[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.sval{font:600 15px var(--f-data);min-width:3.6em;text-align:right;font-variant-numeric:tabular-nums}
+.ends{display:flex;justify-content:space-between;font:11px var(--f-data);color:var(--muted)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content}
+.stepper button{border:0;background:transparent;width:38px;height:34px;font-size:18px;cursor:pointer;color:var(--accent)}
+.stepper button:disabled{color:var(--line);cursor:not-allowed}
+.stepper output{min-width:3em;text-align:center;font:600 15px var(--f-data);border-inline:1px solid var(--line);line-height:34px}
+.steprow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.steprow small{color:var(--muted);font-size:12.5px}
+
+/* reading */
+.reading{position:sticky;top:calc(env(safe-area-inset-top, 0px) + 16px);display:grid;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
+.card h2{font:600 12px var(--f-data);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.gaugebox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+@media (max-width:420px){.gaugebox{grid-template-columns:minmax(0,1fr)}}
+.gauge{width:190px;max-width:100%;height:auto;display:block}
+.verdict{display:grid;gap:6px}
+.pill{justify-self:start;font:600 13px var(--f-body);padding:4px 12px;border-radius:999px}
+.pill.yes{background:var(--yes-soft);color:var(--yes)}.pill.no{background:var(--no-soft);color:var(--no)}
+.vtext{font-size:14px;color:var(--muted);margin:0}
+svg text{font-family:var(--f-data)}
+.strip,.wf{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap;margin-top:4px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.whatif{display:grid;gap:8px}
+.wi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.wi p{margin:0;font-size:13.5px;line-height:1.35}
+.wi p b{font-weight:600}
+.wi .delta{font:600 13px var(--f-data);white-space:nowrap}
+.wi button{grid-column:1/-1;justify-self:start;border:0;background:var(--accent-soft);color:var(--accent);font:600 12.5px var(--f-body);padding:4px 10px;border-radius:8px;cursor:pointer}
+.note{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0;font-size:14px}
+dt{color:var(--muted)} dd{margin:0;font-family:var(--f-data);font-size:13px;font-variant-numeric:tabular-nums}
+
+.mini{display:none}
+@media (max-width:940px){
+  .mini{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;justify-content:space-between;align-items:center;background:var(--card);border-top:1px solid var(--line);
+    padding:10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px))}
+  .mini b{font-family:var(--f-display);font-size:22px;font-variant-numeric:tabular-nums}
+}
+@media (prefers-reduced-motion:no-preference){.gauge path.val{transition:stroke-dasharray .45s ease, stroke .3s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">M2 Data Science · Questionnaire study · N = 108 · Logistic regression</div>
+    <h1>Who relies on AI or social media for health decisions?</h1>
+    <p class="lede">Build a person's profile from the factors the study found to matter. The trained model estimates the chance that this person made a health decision mainly based on AI tools or social media in the past 12 months, explains the estimate, and shows which single change would move it most.</p>
+    <div class="presets" role="group" aria-label="Load a profile">
+      <span class="lbl">Start from:</span>
+      <button class="chipbtn" type="button" id="p-yes" aria-pressed="true">Typical participant who said Yes</button>
+      <button class="chipbtn" type="button" id="p-no" aria-pressed="false">Typical participant who said No</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="builder" id="builder"></div>
+
+    <aside class="reading" aria-live="polite">
+      <section class="card">
+        <h2>Model estimate</h2>
+        <div class="gaugebox">
+          <svg class="gauge" id="gauge" viewBox="0 0 200 118" role="img" aria-label="Estimated chance"></svg>
+          <div class="verdict"><span class="pill" id="pill"></span><p class="vtext" id="vtext"></p></div>
+        </div>
+        <svg class="strip" id="strip" viewBox="0 0 400 112" role="img" aria-label="The 108 participants' scores with this person marked"></svg>
+        <div class="legend"><span><i class="dot" style="background:var(--yes)"></i>Participant who answered Yes</span><span><i class="dot" style="background:var(--no)"></i>Answered No</span><span><i class="dot" style="background:var(--ink);border-radius:2px"></i>This person</span></div>
+      </section>
+
+      <section class="card">
+        <h2>From the average participant to this person</h2>
+        <svg class="wf" id="wf" viewBox="0 0 400 260" role="img" aria-label="How each factor moves the estimate"></svg>
+        <p class="note">Each step is this person's answer compared with the average participant. For a logistic regression the split is exact (the same as SHAP values).</p>
+      </section>
+
+      <section class="card">
+        <h2 id="wititle">What would change the estimate most</h2>
+        <div class="whatif" id="whatif"></div>
+      </section>
+
+      <section class="card">
+        <h2>About the model</h2>
+        <dl id="mcard"></dl>
+        <p class="note">Built from 108 anonymous questionnaire responses, mostly aged 18–24. It shows associations found in this sample and is a research demonstration, not a clinical tool.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+<div class="mini" aria-hidden="true"><span>Chance of relying</span><b id="mini">–</b></div>
+
+<script src="model_compact.js"></script>
+<script>
+(function(){
+const M = window.MODEL_COMPACT;
+const FREQ=[[1,"Never"],[2,"Rarely"],[3,"Sometimes"],[4,"Often"],[5,"Very often"]];
+const AGREE=[[1,"Strongly disagree"],[2,"Disagree"],[3,"Neutral"],[4,"Agree"],[5,"Strongly agree"]];
+const ICON={
+  ai:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/>',
+  trust:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 12l2.4 2.4L15.5 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  social:'<rect x="4" y="4" width="16" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 20l3-4h2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="12" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/>',
+  sick:'<path d="M12 21s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9v5M9.5 11.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+  check:'<circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'
+};
+// The 19 inputs of the compact model, grouped by theme
+const GROUPS=[
+ {title:"Using AI for health",icon:"ai",fields:[
+  {id:"AI_Freq",type:"seg",t:"How often do they use AI tools for health questions?",opts:FREQ,short:"Uses AI for health questions"},
+  {id:"Use_count",type:"step",t:"How many different things have they used AI for?",hint:"Symptoms, medications, test results, diet or fitness, mental health, preparing doctor visits",min:0,max:6,unit:"of 6",short:"Number of things AI was used for"},
+  {id:"Use_MentalHealth",type:"seg",t:"Used AI for mental health or stress support?",opts:[[0,"No"],[1,"Yes"]],short:"Used AI for mental health support"}]},
+ {title:"Trusting AI",icon:"trust",fields:[
+  {id:"AI_TrustScore",type:"slider",t:"Trust in AI for health information",hint:"Average of 5 statements: trust, accuracy, easier than a doctor, comfortable with embarrassing topics, always available",min:1,max:5,step:.2,ends:["Strongly disagree","Strongly agree"],short:"Trust in AI (score)"},
+  {id:"TrustMore",type:"seg",t:"Which source do they trust more?",opts:[[1,"AI tools"],[2,"Social media"],[3,"Both equally"],[4,"Neither"]],short:"Trusts more"},
+  {id:"AI_vs_Doctor",type:"seg",t:"If AI and their doctor disagree, they follow…",opts:[[1,"The doctor"],[2,"The AI tool"],[3,"It depends"],[4,"A third opinion"]],short:"When AI and doctor disagree, follows"},
+  {id:"AI_ErrorSeen",type:"seg",t:"Have they seen AI give wrong health information?",opts:[[0,"No"],[1,"Yes"],[2,"Not sure"]],short:"Has seen an AI error"}]},
+ {title:"Social media",icon:"social",wide:true,fields:[
+  {id:"SM_Time",type:"seg",t:"Time on social media per day",opts:[[1,"< 1 h"],[2,"1–2 h"],[3,"2–4 h"],[4,"> 4 h"]],short:"Daily time on social media"},
+  {id:"SM_SeeContent",type:"seg",t:"How often do they come across health content?",opts:FREQ,short:"Sees health content"},
+  {id:"SM_Search",type:"seg",t:"How often do they actively search for health information there?",opts:FREQ,short:"Searches health info on social media"},
+  {id:"Plat_count",type:"step",t:"Platforms used for health information",hint:"TikTok, Instagram, YouTube, Facebook, X, WhatsApp, Reddit, other",min:0,max:8,unit:"of 8",short:"Number of platforms used"},
+  {id:"Content_count",type:"step",t:"Kinds of health content followed",hint:"Doctors, influencers, personal experiences, official organizations, ads",min:0,max:5,unit:"of 5",short:"Kinds of health content followed"},
+  {id:"SM_Trust1",type:"seg",t:"“I trust health information I find on social media”",opts:AGREE,short:"Trusts health info on social media"},
+  {id:"SM_Popularity",type:"seg",t:"“I believe health content with many likes, views or shares”",opts:AGREE,short:"Believes popular content"},
+  {id:"SM_Misleading",type:"seg",t:"“Health content on social media is often exaggerated or misleading”",opts:AGREE,short:"Thinks content is often misleading"},
+  {id:"SM_Worry",type:"seg",t:"“Health content on social media makes me worried about my health”",opts:AGREE,short:"Gets worried by health content"}]},
+ {title:"When feeling unwell",icon:"sick",fields:[
+  {id:"FirstAction",type:"seg",t:"First thing they do for a minor health problem",opts:[[1,"Ask an AI tool"],[2,"Search social media"],[3,"Search Google"],[4,"Ask family or friends"],[5,"Contact a doctor or pharmacist"],[6,"Wait and see"]],short:"First action when unwell"}]},
+ {title:"Checking and understanding",icon:"check",fields:[
+  {id:"VerifyScore",type:"slider",t:"How often they check health information",hint:"Average of 5 habits: another source, several sources, who wrote it, ask a professional, how recent",min:1,max:5,step:.2,ends:["Never","Always"],short:"Checks information (score)"},
+  {id:"LiteracyScore",type:"slider",t:"Online health literacy",hint:"Average of 3 statements: knows where to look, tells good from bad, feels confident",min:1,max:5,step:.1,ends:["Strongly disagree","Strongly agree"],short:"Online health literacy (score)"}]}
+];
+const FIELD={}; GROUPS.forEach(g=>g.fields.forEach(f=>FIELD[f.id]=f));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt=(id,v)=>{const f=FIELD[id]; if(f.type==="slider") return v.toFixed(1)+" / 5"; if(f.type==="step") return v+" "+f.unit;
+  const o=f.opts.find(o=>o[0]===v); return o?o[1]:String(v)};
+
+let S={...M.examples.yes};
+
+// ---------- build the profile builder
+const B=document.getElementById("builder");
+B.innerHTML=GROUPS.map(g=>`<section class="group${g.wide?" wide":""}"><h3 class="gtitle"><svg width="22" height="22" viewBox="0 0 24 24" style="color:var(--accent)" aria-hidden="true">${ICON[g.icon]}</svg>${g.title}</h3>`+
+ g.fields.map(f=>{
+  const head=`<div class="flabel" id="lbl-${f.id}">${esc(f.t)}</div>`+(f.hint?`<div class="fhint">${esc(f.hint)}</div>`:"");
+  if(f.type==="seg") return `<div class="field">${head}<div class="seg" role="radiogroup" aria-labelledby="lbl-${f.id}">`+
+    f.opts.map(([v,l])=>`<button type="button" role="radio" data-f="${f.id}" data-v="${v}" aria-checked="false">${esc(l)}</button>`).join("")+`</div></div>`;
+  if(f.type==="slider") return `<div class="field">${head}<div class="slider"><input type="range" id="${f.id}" min="${f.min}" max="${f.max}" step="${f.step}" aria-labelledby="lbl-${f.id}"><span class="sval" id="v-${f.id}"></span></div><div class="ends"><span>${f.ends[0]}</span><span>${f.ends[1]}</span></div></div>`;
+  if(f.type==="step") return `<div class="field">${head}<div class="steprow"><div class="stepper"><button type="button" data-step="${f.id}" data-d="-1" aria-label="Fewer">−</button><output id="${f.id}" aria-labelledby="lbl-${f.id}"></output><button type="button" data-step="${f.id}" data-d="1" aria-label="More">+</button></div><small>out of ${f.max}</small></div></div>`;
+ }).join("")+`</section>`).join("");
+
+function setValue(id,v){
+  const f=FIELD[id];
+  if(f.type==="step") v=Math.max(f.min,Math.min(f.max,v));
+  S[id]=v;
+  // keep the profile consistent (same rules as the questionnaire cleaning)
+  if(id==="Use_MentalHealth"&&v===1&&S.Use_count<1) S.Use_count=1;
+  if(id==="Use_count"&&v===0) S.Use_MentalHealth=0;
+  if(id==="AI_Freq"&&v===1){S.Use_count=0;S.Use_MentalHealth=0}
+}
+function paint(){
+  B.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-checked",String(S[b.dataset.f]===Number(b.dataset.v))));
+  GROUPS.forEach(g=>g.fields.forEach(f=>{
+    if(f.type==="slider"){document.getElementById(f.id).value=S[f.id];document.getElementById("v-"+f.id).textContent=S[f.id].toFixed(1)}
+    if(f.type==="step"){document.getElementById(f.id).textContent=S[f.id];
+      B.querySelector(`[data-step="${f.id}"][data-d="-1"]`).disabled=S[f.id]<=f.min;B.querySelector(`[data-step="${f.id}"][data-d="1"]`).disabled=S[f.id]>=f.max}
+  }));
+}
+B.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.f) setValue(b.dataset.f,Number(b.dataset.v));
+  else if(b.dataset.step) setValue(b.dataset.step,S[b.dataset.step]+Number(b.dataset.d));
+  else return;
+  preset(null); paint(); update();
+});
+B.addEventListener("input",e=>{ if(e.target.type==="range"){ setValue(e.target.id,Math.round(Number(e.target.value)*10)/10); preset(null); paint(); update(); } });
+
+// ---------- the model (same transformation as the scikit-learn pipeline)
+const sig=z=>1/(1+Math.exp(-z));
+function score(s){
+  let z=M.intercept, i=0; const contrib={};
+  const push=(col,v)=>{z+=M.coef[i]*v; contrib[col]=(contrib[col]||0)+M.coef[i]*(v-M.feature_means[i]); i++};
+  M.categorical.forEach(c=>c.categories.forEach((cat,k)=>{ if(c.dropped!==null&&k===c.dropped) return; push(c.col,s[c.col]===cat?1:0) }));
+  M.numeric.forEach(n=>push(n.col,(s[n.col]-n.mean)/n.scale));
+  return {p:sig(z),z,contrib};
+}
+const BASEZ=M.intercept+M.coef.reduce((t,c,i)=>t+c*M.feature_means[i],0);
+
+// ---------- drawing helpers
+const NS="http://www.w3.org/2000/svg";
+function mk(svg,tag,a,txt){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;svg.appendChild(e);return e}
+
+function drawGauge(p){
+  const g=document.getElementById("gauge"); g.innerHTML="";
+  const cx=100,cy=100,r=80,len=Math.PI*r, col=p>=.5?"var(--yes)":"var(--no)";
+  const arc=`M ${cx-r} ${cy} A ${r} ${r} 0 0 1 ${cx+r} ${cy}`;
+  mk(g,"path",{d:arc,fill:"none",stroke:"var(--track)","stroke-width":16,"stroke-linecap":"round"});
+  mk(g,"path",{class:"val",d:arc,fill:"none",stroke:col,"stroke-width":16,"stroke-linecap":"round","stroke-dasharray":`${(len*p).toFixed(1)} ${len.toFixed(1)}`});
+  const a=Math.PI*(1-.5); mk(g,"line",{x1:cx+Math.cos(a)*(r-12),y1:cy-Math.sin(a)*(r-12),x2:cx+Math.cos(a)*(r+12),y2:cy-Math.sin(a)*(r+12),stroke:"var(--muted)","stroke-width":1.5,"stroke-dasharray":"2 2"});
+  mk(g,"text",{x:cx,y:cy-10,"text-anchor":"middle","font-size":40,"font-weight":700,fill:"var(--ink)","style":"font-family:var(--f-display)"},Math.round(p*100)+"%");
+  mk(g,"text",{x:cx-r,y:cy+16,"text-anchor":"middle","font-size":10,fill:"var(--muted)"},"0%");
+  mk(g,"text",{x:cx+r,y:cy+16,"text-anchor":"middle","font-size":10,fill:"var(--muted)"},"100%");
+}
+const ps=M.sample.map(r=>r[0]); const LO=Math.floor(Math.min(...ps)*10)/10, HI=Math.ceil(Math.max(...ps)*10)/10;
+const X0=14,X1=386, sx=v=>X0+(Math.min(HI,Math.max(LO,v))-LO)/(HI-LO)*(X1-X0);
+function drawStrip(p){
+  const s=document.getElementById("strip"); s.innerHTML=""; const base=78, r=3.3;
+  mk(s,"line",{x1:X0,x2:X1,y1:base+6,y2:base+6,stroke:"var(--line)"});
+  for(let t=Math.round(LO*10);t<=Math.round(HI*10);t++){const v=t/10;
+    mk(s,"line",{x1:sx(v),x2:sx(v),y1:base+6,y2:base+10,stroke:"var(--muted)"});
+    mk(s,"text",{x:sx(v),y:base+24,"text-anchor":"middle","font-size":10,fill:"var(--muted)"},Math.round(v*100)+"%")}
+  mk(s,"line",{x1:sx(.5),x2:sx(.5),y1:8,y2:base+6,stroke:"var(--muted)","stroke-dasharray":"2 3"});
+  mk(s,"text",{x:sx(.5)-4,y:15,"text-anchor":"end","font-size":9.5,fill:"var(--muted)"},"50% cut-off");
+  const bins={}; M.sample.forEach(([v,t])=>{const b=Math.round(sx(v)/(r*2));const k=bins[b]=(bins[b]||0)+1;
+    mk(s,"circle",{cx:b*r*2,cy:base-(k-1)*(r*2+.5),r,fill:t?"var(--yes)":"var(--no)","fill-opacity":.85})});
+  const x=sx(p); mk(s,"line",{x1:x,x2:x,y1:4,y2:base+6,stroke:"var(--ink)","stroke-width":2}); mk(s,"rect",{x:x-5,y:1,width:10,height:10,rx:2,fill:"var(--ink)"});
+}
+function drawWaterfall(res){
+  const svg=document.getElementById("wf"); svg.innerHTML="";
+  const items=Object.entries(res.contrib).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  const top=items.slice(0,6), rest=items.slice(6).reduce((t,[,d])=>t+d,0);
+  const rows=[{k:"__base",label:"Average participant",z0:0,z1:BASEZ}];
+  let z=BASEZ; top.forEach(([k,d])=>{rows.push({k,label:FIELD[k].short,ans:fmt(k,S[k]),z0:z,z1:z+d}); z+=d});
+  rows.push({k:"__rest",label:"All other answers",z0:z,z1:z+rest}); z+=rest;
+  rows.push({k:"__end",label:"This person",z0:0,z1:z});
+  const L=150,R=372, P=v=>L+v*(R-L), rowH=30, top0=8;
+  svg.setAttribute("viewBox",`0 0 400 ${top0+rows.length*rowH+18}`);
+  [0,.25,.5,.75,1].forEach(t=>{mk(svg,"line",{x1:P(t),x2:P(t),y1:top0,y2:top0+rows.length*rowH,stroke:"var(--line)","stroke-dasharray":t===.5?"3 3":"0"});
+    mk(svg,"text",{x:P(t),y:top0+rows.length*rowH+13,"text-anchor":"middle","font-size":9.5,fill:"var(--muted)"},Math.round(t*100)+"%")});
+  rows.forEach((r,i)=>{
+    const y=top0+i*rowH, total=r.k==="__base"||r.k==="__end";
+    const a=total?0:sig(r.z0), b=sig(r.z1);
+    const x0=P(Math.min(a,b)), w=Math.max(2,Math.abs(P(b)-P(a)));
+    const col= total ? "var(--muted)" : (b>=a?"var(--yes)":"var(--no)");
+    mk(svg,"rect",{x:x0,y:y+7,width:w,height:14,rx:3,fill:col,"fill-opacity":total?.55:.9});
+    const t=mk(svg,"text",{x:0,y:y+15,"font-size":10.5,fill:"var(--ink)","style":"font-family:var(--f-body);font-weight:"+(total?700:600)},r.label.length>26?r.label.slice(0,25)+"…":r.label);
+    if(r.ans) mk(svg,"text",{x:0,y:y+26,"font-size":9,fill:"var(--muted)"},r.ans);
+    const lab=total?Math.round(b*100)+"%":((b-a>=0?"+":"−")+Math.abs(Math.round((b-a)*100))+" pts");
+    const tx=Math.max(P(a),P(b))+5; mk(svg,"text",{x:Math.min(tx,R+2),y:y+18,"font-size":9.5,fill:"var(--muted)","text-anchor":tx>R?"end":"start"},lab);
+  });
+}
+// ---------- what-if: the single change that moves the estimate most
+function candidates(f){
+  if(f.type==="seg") return f.opts.map(o=>o[0]);
+  if(f.type==="step"){const a=[];for(let v=f.min;v<=f.max;v++)a.push(v);return a}
+  const a=[];for(let v=f.min;v<=f.max+1e-9;v+=1)a.push(Math.round(v*10)/10);return a;
+}
+function whatIf(p){
+  const goal = p>=.5 ? -1 : 1, out=[];
+  Object.values(FIELD).forEach(f=>{
+    let best=null;
+    candidates(f).forEach(v=>{ if(v===S[f.id]) return;
+      const save={...S}; setValue(f.id,v); const q=score(S).p; const ch={...S}; S=save;
+      if((q-p)*goal>0 && (!best||(q-p)*goal>(best.q-p)*goal)) best={f,v,q,ch};
+    });
+    if(best) out.push(best);
+  });
+  out.sort((a,b)=>(b.q-p)*goal-(a.q-p)*goal);
+  document.getElementById("wititle").textContent = goal<0 ? "What would lower the estimate most" : "What would raise the estimate most";
+  document.getElementById("whatif").innerHTML = out.slice(0,3).map((o,i)=>`<div class="wi"><p>If <b>${esc(o.f.short)}</b> were <b>${esc(fmt(o.f.id,o.v))}</b> instead of ${esc(fmt(o.f.id,S[o.f.id]))}</p>
+    <span class="delta" style="color:${o.q>=p?"var(--yes)":"var(--no)"}">${Math.round(p*100)}% → ${Math.round(o.q*100)}%</span><button type="button" data-apply="${i}">Try this change</button></div>`).join("");
+  document.querySelectorAll("[data-apply]").forEach(b=>b.onclick=()=>{S={...out.slice(0,3)[Number(b.dataset.apply)].ch};preset(null);paint();update()});
+}
+
+function update(){
+  const res=score(S), p=res.p;
+  drawGauge(p); drawStrip(p); drawWaterfall(res); whatIf(p);
+  document.getElementById("mini").textContent=Math.round(p*100)+"%";
+  const pill=document.getElementById("pill"); pill.className="pill "+(p>=.5?"yes":"no"); pill.textContent=p>=.5?"Likely to rely":"Unlikely to rely";
+  const below=M.sample.filter(([v])=>v<p).length;
+  document.getElementById("vtext").textContent=`Estimated chance of having made a health decision mainly based on AI or social media. Higher than ${below} of the ${M.n_people} participants.`;
+}
+function preset(w){document.getElementById("p-yes").setAttribute("aria-pressed",String(w==="yes"));document.getElementById("p-no").setAttribute("aria-pressed",String(w==="no"))}
+document.getElementById("p-yes").onclick=()=>{S={...M.examples.yes};preset("yes");paint();update()};
+document.getElementById("p-no").onclick=()=>{S={...M.examples.no};preset("no");paint();update()};
+
+document.getElementById("mcard").innerHTML=[
+  ["Model","Logistic regression (compact)"],
+  ["Inputs","19 factors: 3 merged scale scores, 3 counts, 13 single questions"],
+  ["Tuned setting","C = "+M.settings.C],
+  ["AUC (nested CV)",M.cv_auc.toFixed(2)+"  (full 64-question model: 0.73)"],
+  ["Overfitting gap",M.gap.toFixed(2)],
+  ["Trained on",M.n_people+" responses"]
+].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+
+paint(); update();
+})();
+</script>
